@@ -1,20 +1,20 @@
 # Filinexa implementation plan
 
-Phase 1 is the current phase. Completion means the foundational flows, database migration, tenant authorization tests, independent web/worker operation, safe configuration, and required documentation are in place. No phase below implies that later functionality has been implemented.
+Phases 1 and 2 are implemented. Phase 3, the Payroll Engine, is the next planned phase. No phase below implies that later functionality has been implemented.
 
-## 1. Foundation — current
+## 1. Foundation — implemented
 
 - **Objective:** establish a secure, multi-tenant technical base.
 - **Deliverables:** Next.js App Router, TypeScript, PostgreSQL/Prisma schema and migration, Better Auth sessions, organization membership/role checks, `/api/v1`, Zod validation, Redis/BullMQ worker placeholder, local Compose services, tests, and documentation.
 - **Dependencies:** local Node.js, Docker, PostgreSQL/Redis, and environment configuration.
 - **Completion criteria:** app builds; migration deploys; sign-up/sign-in and protected app area work; API authorization is server-side and tenant-scoped; tests pass; worker runs separately; no payroll, wallet, or payments are implemented.
 
-## 2. Organization and workforce management
+## 2. Organization and workforce management — complete
 
 - **Objective:** allow a customer to establish organizations, manage memberships, and maintain employee records.
-- **Deliverables:** organization creation and selection, invitations and acceptance, membership lifecycle, employee profiles and employment status, scoped audit events, role/permission administration.
+- **Deliverables:** organization creation and settings, organization selection, hashed one-time invitations and acceptance/revocation, membership lifecycle and role administration, employee profiles and status, departments and positions, scoped versioned APIs and management UI. General immutable audit-event logging is deferred.
 - **Dependencies:** Phase 1 identity, tenant rules, role policy, and database.
-- **Completion criteria:** multi-organization users can switch context; invite and membership flows are verified; cross-tenant access tests cover all workforce endpoints.
+- **Completion criteria:** multi-organization users can switch context; invite and membership flows are verified; employee and structure records are tenant-scoped; negative cross-tenant and role tests pass; migration applies to development; typecheck and production build pass. The development migration `20261204160000_phase2_organization_workforce` was applied successfully on 2026-12-04. Tests, typecheck, lint, Prisma validation, and production build passed.
 
 ## 3. Payroll engine
 

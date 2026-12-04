@@ -28,7 +28,9 @@ No wallets, balances, payment processing, payroll calculations, or financial tra
 
 ## Current phase and scope
 
-Phase 1 establishes project structure, authentication, tenant-aware authorization, initial schema/migration, API conventions, a worker placeholder, local services, tests, and deployment documentation. Organization provisioning/invitations, employee records, payroll, wallets, payment workflows, scheduled payroll, employee financial services, and production launch hardening remain out of scope.
+Phases 1 and 2 are implemented. Phase 2 provides organization creation/settings/switching, membership role administration, secure invitations, employee records, departments, positions, scoped APIs, and responsive management screens. Migration `20261204160000_phase2_organization_workforce` was applied successfully to the Filinexa development database on 2026-12-04. The Payroll Engine is the next phase. Wallets, payment workflows, scheduled payroll, employee financial services, and production launch hardening remain out of scope.
+
+Organization defaults are country `NG`, currency `NGN`, and time zone `Africa/Lagos`; these are editable. Organization invitation emails are not delivered in this phase: development returns a one-time acceptance link only to the authorized inviter, while production invitation creation fails until an email provider is integrated.
 
 ## Future mobile application
 

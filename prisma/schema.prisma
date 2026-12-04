@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -32,30 +32,72 @@ enum MembershipStatus {
   LEFT
 }
 
+enum OrganizationStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
 model User {
-  id            String          @id @default(cuid())
-  name          String
-  email         String          @unique
-  emailVerified Boolean         @default(false)
-  image         String?
-  platformRole  PlatformRole?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-  memberships   Membership[]
-  sessions      Session[]
-  accounts      Account[]
+  id                  String        @id @default(cuid())
+  name                String
+  email               String        @unique
+  emailVerified       Boolean       @default(false)
+  image               String?
+  platformRole        PlatformRole?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  memberships         Membership[]
+  sessions            Session[]
+  accounts            Account[]
+  employeeRecords     Employee[]
+  sentInvitations     Invitation[]  @relation("InvitationSender")
+  acceptedInvitations Invitation[]  @relation("InvitationAccepter")
+
   @@index([platformRole])
 }
 
 model Organization {
-  id        String       @id @default(cuid())
-  name      String
-  slug      String       @unique
-  country   String       @default("NG")
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
-  members   Membership[]
-  @@index([country])
+  id           String             @id @default(cuid())
+  name         String
+  displayName  String?
+  slug         String             @unique
+  contactEmail String?
+  contactPhone String?
+  addressLine1 String?
+  addressLine2 String?
+  city         String?
+  state        String?
+  postalCode   String?
+  country      String             @default("NG")
+  currency     String             @default("NGN")
+  timeZone     String             @default("Africa/Lagos")
+  status       OrganizationStatus @default(ACTIVE)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  members      Membership[]
+  invitations  Invitation[]
+  departments  Department[]
+  positions    Position[]
+  employees    Employee[]
+
+  @@index([country, status])
 }
 
 model Membership {
@@ -70,9 +112,98 @@ model Membership {
   updatedAt      DateTime         @updatedAt
   user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
   @@unique([userId, organizationId])
   @@index([organizationId, status, role])
   @@index([userId, status])
+}
+
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String
+  role           OrgRole
+  tokenHash      String           @unique
+  status         InvitationStatus @default(PENDING)
+  expiresAt      DateTime
+  invitedById    String
+  acceptedById   String?
+  acceptedAt     DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy      User             @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: Restrict)
+  acceptedBy     User?            @relation("InvitationAccepter", fields: [acceptedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, email])
+  @@index([organizationId, status, expiresAt])
+  @@index([email, status, expiresAt])
+}
+
+model Department {
+  id             String       @id @default(cuid())
+  organizationId String
+  name           String
+  nameKey        String
+  code           String?
+  description    String?
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  employees      Employee[]
+  positions      Position[]
+
+  @@unique([organizationId, nameKey])
+  @@unique([organizationId, code])
+  @@index([organizationId, status])
+}
+
+model Position {
+  id             String       @id @default(cuid())
+  organizationId String
+  departmentId   String?
+  name           String
+  nameKey        String
+  code           String?
+  description    String?
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  department     Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  employees      Employee[]
+
+  @@unique([organizationId, nameKey])
+  @@unique([organizationId, code])
+  @@index([organizationId, departmentId, status])
+}
+
+model Employee {
+  id             String           @id @default(cuid())
+  organizationId String
+  employeeNumber String
+  firstName      String
+  lastName       String
+  email          String?
+  phone          String?
+  startDate      DateTime?
+  status         EmploymentStatus @default(ACTIVE)
+  userId         String?
+  departmentId   String?
+  positionId     String?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department     Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  position       Position?        @relation(fields: [positionId], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, employeeNumber])
+  @@unique([organizationId, userId])
+  @@index([organizationId, status, lastName, firstName])
+  @@index([organizationId, departmentId])
 }
 
 model Session {
@@ -85,6 +216,7 @@ model Session {
   userAgent String?
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
@@ -103,6 +235,7 @@ model Account {
   password              String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
+
   @@unique([providerId, accountId])
   @@index([userId])
 }
@@ -114,5 +247,6 @@ model Verification {
   expiresAt  DateTime
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
   @@index([identifier])
 }

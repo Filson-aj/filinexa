@@ -9,7 +9,7 @@ describe("organization member service", () => {
   beforeEach(() => { vi.resetAllMocks(); });
 
   it("checks active membership for this user and scopes returned members to that organization", async () => {
-    findUnique.mockResolvedValue({ organizationId: "org-a", role: "ADMIN", status: "ACTIVE" });
+    findUnique.mockResolvedValue({ organizationId: "org-a", role: "ADMIN", status: "ACTIVE", organization: { status: "ACTIVE" } });
     findMany.mockResolvedValue([]);
     await listOrganizationMembers({ userId: "user-a", organizationId: "org-a" });
 

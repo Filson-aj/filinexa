@@ -20,11 +20,12 @@ The worker currently listens on a placeholder queue; no payroll work runs. The A
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection used by Prisma |
+| `DIRECT_URL` | Direct PostgreSQL connection used by Prisma migrations; required by the current schema configuration |
 | `BETTER_AUTH_SECRET` | Secret for session/token signing; keep private and rotate deliberately |
 | `BETTER_AUTH_URL` | Canonical application origin used by Better Auth |
 | `REDIS_URL` | Redis connection used by BullMQ |
 
-`.env.example` contains local placeholders only. Never commit `.env` or real credentials. Use separate credentials and separate databases/data environments for development, preview, and production.
+`.env.example` contains local placeholders only. Never commit `.env` or real credentials. Use separate credentials and separate databases/data environments for development, preview, and production. The current development `.env` uses Prisma Postgres; before running migrations, verify the selected database and environment.
 
 ## Database and migrations
 
@@ -32,9 +33,13 @@ Local PostgreSQL and Redis run via Compose. For schema changes, update `prisma/s
 
 ## Vercel web deployment
 
-Import the GitHub repository into Vercel and configure the project root as this repository root. Vercel builds the Next.js application with `npm run build`; configure `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in each environment. Add a deployment migration step using a protected release workflow or controlled deployment command. Confirm that the selected Vercel plan supports required build/deployment features and that the database provider supports the expected connection pattern; no plan or integration is assumed here.
+Import the GitHub repository into Vercel and configure the project root as this repository root. Vercel builds the Next.js application with `npm run build`; configure `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in each environment. Add a deployment migration step using a protected release workflow or controlled deployment command. Confirm that the selected Vercel plan supports required build/deployment features and that the database provider supports the expected connection pattern; no plan or integration is assumed here.
 
 The long-running BullMQ worker is not part of the Vercel request deployment. Deploy it separately to a suitable container/worker runtime with `npm run worker`, `REDIS_URL`, and any required network access. Select a managed Redis service compatible with BullMQ and monitor worker health and failed jobs.
+
+## Invitation email setup
+
+No email provider is configured. In development, invitation creation returns the token once to the authenticated organization manager so it can be shared through a trusted test channel; the token is not logged or stored in clear text. Production invitation creation is disabled until a provider integration is implemented and configured. Do not expose development invitation mode in a public or production deployment.
 
 ## GitHub workflow and secrets
 

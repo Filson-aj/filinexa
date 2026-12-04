@@ -1,0 +1,2 @@
+import { OrganizationCreateForm } from "@/components/organization-forms";
+export default function NewOrganizationPage() { return <><p className="text-sm font-semibold text-[#12634f]">ORGANIZATION SETUP</p><h1 className="mt-3 text-3xl font-semibold tracking-tight">Create an organization</h1><p className="mt-2 max-w-xl text-sm leading-6 text-[#65746e]">You will become its owner. Your organization starts with Nigeria-focused defaults that you can adjust.</p><OrganizationCreateForm /></>; }

@@ -10,7 +10,7 @@ Public application APIs start at `/api/v1`. Responses use `{ data, error }`; suc
 
 ## Service boundaries
 
-`src/services` contains reusable operations that can be called from API routes and future non-web adapters. Organization service methods require the actor ID and requested organization ID and perform an active membership lookup before querying tenant records. Prisma calls that return tenant records must include organization scope in their query predicate.
+`src/services` contains reusable operations that can be called from API routes and future non-web adapters. Organization creation uses a database transaction to create the organization and initial active owner membership together. Organization service methods require the actor ID and requested organization ID and perform an active membership and active-organization lookup before querying tenant records. Prisma reads and writes that return or mutate tenant records include organization scope in their query predicate. Employee department/position and account associations are validated against the same tenant and matching email.
 
 ## Authentication and authorization
 
@@ -20,7 +20,17 @@ Phase 1 does not configure email delivery, verify email ownership, offer account
 
 ## Tenant isolation
 
-Membership has a unique `(userId, organizationId)` key and scoped indexes. Protected routes obtain the actor from the server session and the target organization from the request. Authorization rejects missing, inactive, or mismatched membership before fetching members. Platform administrator status is not an authorization bypass. Database row-level security is not enabled; tenant isolation currently depends on server service query predicates and authorization tests, so every new data path must follow the same pattern.
+Membership has a unique `(userId, organizationId)` key and scoped indexes. Protected routes obtain the actor from the server session and the target organization from the request. A validated HTTP-only `filinexa-active-organization` cookie supports the UI switcher; every API request still authorizes the explicit organization ID and never trusts the cookie as access control. Authorization rejects missing, inactive, suspended, or mismatched membership before fetching tenant records. Platform administrator status is not an authorization bypass. Database row-level security is not enabled; tenant isolation depends on server service predicates and tests.
+
+## Organization, invitation, and workforce services
+
+`src/services/organizations.ts` creates an organization and OWNER membership atomically, lists only the actor's active organizations, and reads/updates settings after permission checks. `/api/v1/organizations` provides create/list; `/api/v1/organizations/[organizationId]` provides settings; `/api/v1/organizations/selection` validates and sets the UI selection cookie.
+
+`src/services/invitations.ts` normalizes invitation email, enforces membership-management permission and assignable-role policy, generates a 256-bit random token, stores only its SHA-256 hash, and expires it after seven days. Acceptance requires the authenticated user's normalized email to match and changes invitation state conditionally in the same transaction as membership creation/reactivation. Conditional update and the unique user/organization membership key prevent token reuse and concurrent duplicate acceptance. The token is delivered in a URL fragment, not a request URL. In development, the authorized inviter receives the raw link once; production creation returns a configuration error until email delivery is implemented. Reissuing an expired/revoked invitation reuses the organization/email invitation row, so the schema does not provide a complete invitation event history.
+
+`src/services/workforce.ts` scopes employee, department, and position operations to the organization. Employee records remain distinct from user accounts; associating an account requires exact normalized email equality. Employee numbers, department names/codes, and position names/codes are unique per organization. Inactive departments/positions remain attached to existing employees for history, but cannot be newly assigned. Position and employee department references are checked for tenant and consistency by services; database row-level security and composite tenant foreign keys are not configured.
+
+The `/api/v1` endpoints cover organization create/list/settings, validated organization selection, member listing/role updates/deactivation, invitation list/create/accept/revoke, employee list/create/read/update, and department/position list/create/update/deactivation. List endpoints support bounded page/pageSize and search where appropriate.
 
 ## Database
 

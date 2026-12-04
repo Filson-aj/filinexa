@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { createAuthClient } from "better-auth/react";
+import Link from "next/link";
 
 const client = createAuthClient();
 export function AuthForm() {
@@ -13,15 +14,16 @@ export function AuthForm() {
     const email = String(formData.get("email") ?? "");
     const password = String(formData.get("password") ?? "");
     const name = String(formData.get("name") ?? "");
+    const callbackURL = window.sessionStorage.getItem("filinexa-invitation-token") ? "/invitations/accept" : "/app";
     const result = mode === "signin"
-      ? await client.signIn.email({ email, password, callbackURL: "/app" })
-      : await client.signUp.email({ name, email, password, callbackURL: "/app" });
+      ? await client.signIn.email({ email, password, callbackURL })
+      : await client.signUp.email({ name, email, password, callbackURL });
     setBusy(false);
     if (result.error) { setMessage(result.error.message ?? "Unable to authenticate."); return; }
-    window.location.assign("/app");
+    window.location.assign(callbackURL);
   }
   return <section className="w-full max-w-md rounded-3xl border border-[#e2e8e1] bg-white p-8 shadow-sm">
-    <a href="/" className="text-lg font-bold">Filinexa</a><h1 className="mt-8 text-2xl font-semibold">{mode === "signin" ? "Sign in to your workspace" : "Create your Filinexa account"}</h1>
+    <Link href="/" className="text-lg font-bold">Filinexa</Link><h1 className="mt-8 text-2xl font-semibold">{mode === "signin" ? "Sign in to your workspace" : "Create your Filinexa account"}</h1>
     <form action={submit} className="mt-6 grid gap-4">{mode === "signup" && <label className="grid gap-2 text-sm font-medium">Full name<input name="name" required minLength={2} autoComplete="name" className="rounded-xl border border-[#dce2dc] px-3 py-2.5 outline-none focus:border-[#12634f]" /></label>}
       <label className="grid gap-2 text-sm font-medium">Email<input name="email" type="email" required autoComplete="email" className="rounded-xl border border-[#dce2dc] px-3 py-2.5 outline-none focus:border-[#12634f]" /></label>
       <label className="grid gap-2 text-sm font-medium">Password<input name="password" type="password" required minLength={12} autoComplete={mode === "signin" ? "current-password" : "new-password"} className="rounded-xl border border-[#dce2dc] px-3 py-2.5 outline-none focus:border-[#12634f]" /><span className="text-xs font-normal text-[#829088]">Use at least 12 characters.</span></label>

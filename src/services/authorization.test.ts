@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canAccessOrganization } from "@/services/authorization";
 import { createOrganizationSchema } from "@/lib/validation/organization";
+import { employeeCreateSchema, organizationCreateSchema, invitationCreateSchema } from "@/lib/validation/workforce";
 
 const activeAdmin = { organizationId: "org-a", role: "ADMIN" as const, status: "ACTIVE" };
 describe("tenant authorization", () => {
@@ -20,6 +21,14 @@ describe("tenant authorization", () => {
   it("restricts employee permissions", () => {
     expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: { ...activeAdmin, role: "EMPLOYEE" }, permission: "members:manage" })).toBe(false);
   });
+  it("uses a least-privilege permission matrix for workforce operations", () => {
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: { ...activeAdmin, role: "HR_MANAGER" }, permission: "employees:manage" })).toBe(true);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: { ...activeAdmin, role: "PAYROLL_OFFICER" }, permission: "employees:manage" })).toBe(false);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: { ...activeAdmin, role: "EMPLOYEE" }, permission: "structure:manage" })).toBe(false);
+  });
+  it("rejects memberships in suspended organizations", () => {
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: { ...activeAdmin, organizationStatus: "SUSPENDED" }, permission: "organization:read" })).toBe(false);
+  });
 });
 
 describe("organization input validation", () => {
@@ -29,5 +38,19 @@ describe("organization input validation", () => {
   it("rejects malformed slugs and unexpected fields", () => {
     expect(createOrganizationSchema.safeParse({ name: "Acme", slug: "Bad Slug" }).success).toBe(false);
     expect(createOrganizationSchema.safeParse({ name: "Acme", slug: "acme", isAdmin: true }).success).toBe(false);
+  });
+});
+
+describe("Phase 2 validation", () => {
+  it("applies the initial Nigerian organization defaults", () => {
+    expect(organizationCreateSchema.parse({ name: "Acme Ltd" })).toMatchObject({ country: "NG", currency: "NGN", timeZone: "Africa/Lagos" });
+  });
+  it("normalizes employee identifiers and rejects platform-role assignment input", () => {
+    expect(employeeCreateSchema.parse({ employeeNumber: " staff-01 ", firstName: "A", lastName: "B" }).employeeNumber).toBe("STAFF-01");
+    expect(organizationCreateSchema.safeParse({ name: "Acme", platformRole: "SUPER_ADMIN" }).success).toBe(false);
+  });
+  it("does not allow an organization invitation to grant platform or owner roles", () => {
+    expect(invitationCreateSchema.safeParse({ email: "new@example.com", role: "OWNER" }).success).toBe(false);
+    expect(invitationCreateSchema.safeParse({ email: "new@example.com", role: "SUPER_ADMIN" }).success).toBe(false);
   });
 });
