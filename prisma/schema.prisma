@@ -54,48 +54,102 @@ enum RecordStatus {
   INACTIVE
 }
 
+enum PayrollFrequency {
+  WEEKLY
+  BIWEEKLY
+  SEMIMONTHLY
+  MONTHLY
+}
+
+enum PayrollComponentType {
+  EARNING
+  DEDUCTION
+}
+
+enum PayrollCalculationMethod {
+  FIXED
+  PERCENTAGE_OF_BASE
+  MANUAL
+}
+
+enum PayrollPeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum PayrollRunStatus {
+  DRAFT
+  CALCULATED
+  IN_REVIEW
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  FINALIZED
+  CANCELLED
+}
+
 model User {
-  id                  String        @id @default(cuid())
-  name                String
-  email               String        @unique
-  emailVerified       Boolean       @default(false)
-  image               String?
-  platformRole        PlatformRole?
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
-  memberships         Membership[]
-  sessions            Session[]
-  accounts            Account[]
-  employeeRecords     Employee[]
-  sentInvitations     Invitation[]  @relation("InvitationSender")
-  acceptedInvitations Invitation[]  @relation("InvitationAccepter")
+  id                    String                       @id @default(cuid())
+  name                  String
+  email                 String                       @unique
+  emailVerified         Boolean                      @default(false)
+  image                 String?
+  platformRole          PlatformRole?
+  createdAt             DateTime                     @default(now())
+  updatedAt             DateTime                     @updatedAt
+  memberships           Membership[]
+  sessions              Session[]
+  accounts              Account[]
+  employeeRecords       Employee[]
+  sentInvitations       Invitation[]                 @relation("InvitationSender")
+  acceptedInvitations   Invitation[]                 @relation("InvitationAccepter")
+  createdPayrollRuns    PayrollRun[]                 @relation("PayrollRunCreator")
+  calculatedPayrollRuns PayrollRun[]                 @relation("PayrollRunCalculator")
+  reviewedPayrollRuns   PayrollRun[]                 @relation("PayrollRunReviewer")
+  approvedPayrollRuns   PayrollRun[]                 @relation("PayrollRunApprover")
+  finalizedPayrollRuns  PayrollRun[]                 @relation("PayrollRunFinalizer")
+  rejectedPayrollRuns   PayrollRun[]                 @relation("PayrollRunRejector")
+  payrollAuditEvents    PayrollAuditEvent[]          @relation("PayrollAuditActor")
+  payrollSnapshots      PayrollCalculationSnapshot[] @relation("PayrollSnapshotCreator")
+  compensationCreated   EmployeeCompensation[]       @relation("CompensationCreator")
+  payrollInputsCreated  PayrollManualInput[]         @relation("PayrollInputCreator")
+  payrollInputsUpdated  PayrollManualInput[]         @relation("PayrollInputUpdater")
 
   @@index([platformRole])
 }
 
 model Organization {
-  id           String             @id @default(cuid())
-  name         String
-  displayName  String?
-  slug         String             @unique
-  contactEmail String?
-  contactPhone String?
-  addressLine1 String?
-  addressLine2 String?
-  city         String?
-  state        String?
-  postalCode   String?
-  country      String             @default("NG")
-  currency     String             @default("NGN")
-  timeZone     String             @default("Africa/Lagos")
-  status       OrganizationStatus @default(ACTIVE)
-  createdAt    DateTime           @default(now())
-  updatedAt    DateTime           @updatedAt
-  members      Membership[]
-  invitations  Invitation[]
-  departments  Department[]
-  positions    Position[]
-  employees    Employee[]
+  id                  String                       @id @default(cuid())
+  name                String
+  displayName         String?
+  slug                String                       @unique
+  contactEmail        String?
+  contactPhone        String?
+  addressLine1        String?
+  addressLine2        String?
+  city                String?
+  state               String?
+  postalCode          String?
+  country             String                       @default("NG")
+  currency            String                       @default("NGN")
+  timeZone            String                       @default("Africa/Lagos")
+  status              OrganizationStatus           @default(ACTIVE)
+  createdAt           DateTime                     @default(now())
+  updatedAt           DateTime                     @updatedAt
+  members             Membership[]
+  invitations         Invitation[]
+  departments         Department[]
+  positions           Position[]
+  employees           Employee[]
+  payrollSettings     PayrollSettings?
+  payrollComponents   PayrollComponent[]
+  compensations       EmployeeCompensation[]
+  payrollPeriods      PayrollPeriod[]
+  payrollRuns         PayrollRun[]
+  payrollAuditEvents  PayrollAuditEvent[]
+  payrollResults      PayrollResult[]
+  payrollSnapshots    PayrollCalculationSnapshot[]
+  payrollManualInputs PayrollManualInput[]
 
   @@index([country, status])
 }
@@ -181,7 +235,7 @@ model Position {
 }
 
 model Employee {
-  id             String           @id @default(cuid())
+  id             String                 @id @default(cuid())
   organizationId String
   employeeNumber String
   firstName      String
@@ -189,21 +243,228 @@ model Employee {
   email          String?
   phone          String?
   startDate      DateTime?
-  status         EmploymentStatus @default(ACTIVE)
+  status         EmploymentStatus       @default(ACTIVE)
   userId         String?
   departmentId   String?
   positionId     String?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  department     Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  position       Position?        @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+  organization   Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  department     Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  position       Position?              @relation(fields: [positionId], references: [id], onDelete: SetNull)
+  compensations  EmployeeCompensation[]
+  payrollResults PayrollResult[]
+  payrollInputs  PayrollManualInput[]
 
   @@unique([organizationId, employeeNumber])
   @@unique([organizationId, userId])
   @@index([organizationId, status, lastName, firstName])
   @@index([organizationId, departmentId])
+}
+
+model PayrollSettings {
+  id              String           @id @default(cuid())
+  organizationId  String           @unique
+  frequency       PayrollFrequency @default(MONTHLY)
+  currency        String           @default("NGN")
+  minorUnitDigits Int              @default(2)
+  periodStartDay  Int              @default(1)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
+model PayrollComponent {
+  id                String                   @id @default(cuid())
+  organizationId    String
+  name              String
+  nameKey           String
+  type              PayrollComponentType
+  method            PayrollCalculationMethod
+  amountMinor       BigInt?
+  rateBasisPoints   Int?
+  effectiveFrom     DateTime
+  effectiveTo       DateTime?
+  status            RecordStatus             @default(ACTIVE)
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+  organization      Organization             @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  compensationItems CompensationComponent[]
+  payrollInputs     PayrollManualInput[]
+
+  @@unique([organizationId, nameKey])
+  @@index([organizationId, type, status, effectiveFrom, effectiveTo])
+}
+
+model EmployeeCompensation {
+  id              String                  @id @default(cuid())
+  organizationId  String
+  employeeId      String
+  baseSalaryMinor BigInt
+  currency        String
+  effectiveFrom   DateTime
+  effectiveTo     DateTime?
+  createdById     String
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  employee        Employee                @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  createdBy       User                    @relation("CompensationCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  components      CompensationComponent[]
+
+  @@index([organizationId, employeeId, effectiveFrom, effectiveTo])
+}
+
+model CompensationComponent {
+  id              String               @id @default(cuid())
+  compensationId  String
+  componentId     String
+  amountMinor     BigInt?
+  rateBasisPoints Int?
+  createdAt       DateTime             @default(now())
+  compensation    EmployeeCompensation @relation(fields: [compensationId], references: [id], onDelete: Cascade)
+  component       PayrollComponent     @relation(fields: [componentId], references: [id], onDelete: Restrict)
+
+  @@unique([compensationId, componentId])
+  @@index([componentId])
+}
+
+model PayrollPeriod {
+  id             String              @id @default(cuid())
+  organizationId String
+  startDate      DateTime
+  endDate        DateTime
+  payDate        DateTime?
+  status         PayrollPeriodStatus @default(OPEN)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  organization   Organization        @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  run            PayrollRun?
+
+  @@unique([organizationId, startDate, endDate])
+  @@index([organizationId, status, startDate])
+}
+
+model PayrollRun {
+  id                   String                       @id @default(cuid())
+  organizationId       String
+  periodId             String                       @unique
+  status               PayrollRunStatus             @default(DRAFT)
+  currency             String
+  createdById          String
+  calculatedById       String?
+  reviewedById         String?
+  approvedById         String?
+  finalizedById        String?
+  rejectedById         String?
+  rejectedAt           DateTime?
+  rejectionReason      String?
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+  calculatedAt         DateTime?
+  reviewedAt           DateTime?
+  submittedAt          DateTime?
+  approvedAt           DateTime?
+  finalizedAt          DateTime?
+  calculationVersion   Int                          @default(0)
+  inputSnapshot        Json?
+  organization         Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  period               PayrollPeriod                @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  createdBy            User                         @relation("PayrollRunCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  calculatedBy         User?                        @relation("PayrollRunCalculator", fields: [calculatedById], references: [id], onDelete: Restrict)
+  reviewedBy           User?                        @relation("PayrollRunReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+  approvedBy           User?                        @relation("PayrollRunApprover", fields: [approvedById], references: [id], onDelete: Restrict)
+  finalizedBy          User?                        @relation("PayrollRunFinalizer", fields: [finalizedById], references: [id], onDelete: Restrict)
+  rejectedBy           User?                        @relation("PayrollRunRejector", fields: [rejectedById], references: [id], onDelete: Restrict)
+  results              PayrollResult[]
+  manualInputs         PayrollManualInput[]
+  calculationSnapshots PayrollCalculationSnapshot[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, createdAt])
+}
+
+model PayrollResult {
+  id              String       @id @default(cuid())
+  organizationId  String
+  runId           String
+  employeeId      String
+  employeeNumber  String
+  employeeName    String
+  basePayMinor    BigInt
+  earningsMinor   BigInt
+  grossPayMinor   BigInt
+  deductionsMinor BigInt
+  netPayMinor     BigInt
+  breakdown       Json
+  createdAt       DateTime     @default(now())
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  run             PayrollRun   @relation(fields: [runId], references: [id], onDelete: Restrict)
+  employee        Employee     @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  calculationVersion Int
+
+  @@unique([runId, calculationVersion, employeeId])
+  @@index([organizationId, runId, calculationVersion])
+}
+
+model PayrollCalculationSnapshot {
+  id              String       @id @default(cuid())
+  organizationId  String
+  runId           String
+  version         Int
+  currency        String
+  minorUnitDigits Int
+  inputs          Json
+  totals          Json
+  createdById     String
+  createdAt       DateTime     @default(now())
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  run             PayrollRun   @relation(fields: [runId], references: [id], onDelete: Restrict)
+  createdBy       User         @relation("PayrollSnapshotCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([runId, version])
+  @@index([organizationId, runId, createdAt])
+}
+
+model PayrollManualInput {
+  id             String           @id @default(cuid())
+  organizationId String
+  runId          String
+  employeeId     String
+  componentId    String
+  amountMinor    BigInt
+  note           String
+  createdById    String
+  updatedById    String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  run            PayrollRun       @relation(fields: [runId], references: [id], onDelete: Restrict)
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  component      PayrollComponent @relation(fields: [componentId], references: [id], onDelete: Restrict)
+  createdBy      User             @relation("PayrollInputCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy      User             @relation("PayrollInputUpdater", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([runId, employeeId, componentId])
+  @@index([organizationId, runId])
+}
+
+model PayrollAuditEvent {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorId        String
+  entityType     String
+  entityId       String
+  action         String
+  reason         String?
+  summary        Json?
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor          User         @relation("PayrollAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([organizationId, entityType, entityId, createdAt])
 }
 
 model Session {

@@ -1,6 +1,6 @@
 # Filinexa implementation plan
 
-Phases 1 and 2 are implemented. Phase 3, the Payroll Engine, is the next planned phase. No phase below implies that later functionality has been implemented.
+Phases 1, 2, and 3 are implemented. Phase 4, Wallets and Payments, is the next planned phase. No phase below implies that later functionality has been implemented.
 
 ## 1. Foundation — implemented
 
@@ -16,12 +16,13 @@ Phases 1 and 2 are implemented. Phase 3, the Payroll Engine, is the next planned
 - **Dependencies:** Phase 1 identity, tenant rules, role policy, and database.
 - **Completion criteria:** multi-organization users can switch context; invite and membership flows are verified; employee and structure records are tenant-scoped; negative cross-tenant and role tests pass; migration applies to development; typecheck and production build pass. The development migration `20261204160000_phase2_organization_workforce` was applied successfully on 2026-12-04. Tests, typecheck, lint, Prisma validation, and production build passed.
 
-## 3. Payroll engine
+## 3. Payroll engine — complete
 
-- **Objective:** model payroll inputs, calculation rules, review, and approval for the initial market.
-- **Deliverables:** versioned payroll configuration, statutory/tax rule research, pay-run lifecycle, immutable calculation snapshots, preparation and approval controls, separation-of-duties enforcement.
-- **Dependencies:** workforce data, jurisdiction-specific legal/accounting review, and verified rules.
-- **Completion criteria:** deterministic calculations have reviewed test vectors; changes are auditable; preparer cannot approve own run where policy forbids it; no payment is implied by calculation completion.
+- **Objective:** configure organization payroll, preserve historical compensation, calculate reproducible period runs, and route results through review and approval.
+- **Deliverables:** payroll settings, fixed/percentage/manual components, effective-dated employee compensation, frequency-aligned non-overlapping periods, integer-minor-unit calculation engine, versioned input/result snapshots, run lifecycle, append-only application audit events, scoped APIs, and `/app/payroll` screens.
+- **Dependencies:** Phase 2 employees and organization permissions; configured development PostgreSQL. Legal/accounting review is required before any statutory rules are introduced.
+- **Confirmed assumptions:** salary amounts and fixed component amounts are per payroll period; percentage components use base salary only and basis points; percentages round to the nearest minor unit with ties upward; compensation and components must cover the full period; mid-period proration is not supported; manual or organization-defined deductions are not statutory calculations.
+- **Completion criteria:** unit and workflow tests pass; snapshot/reconciliation and separation-of-duties rules pass; cross-tenant reads/writes are rejected; migration applies to the intended development database; typecheck, lint, and production build pass. On 2026-12-04, 52 tests passed, Prisma validation/client generation, typecheck, lint, and production build passed, and migration `20261204233000_phase3_payroll_engine` applied successfully to the confirmed Filinexa development database.
 
 ## 4. Wallets and payments
 

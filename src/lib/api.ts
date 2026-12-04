@@ -3,7 +3,8 @@ import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
 
 export function apiSuccess<T>(data: T, status = 200) {
-  return NextResponse.json({ data, error: null }, { status });
+  const jsonSafe = JSON.parse(JSON.stringify(data, (_key, value: unknown) => typeof value === "bigint" ? value.toString() : value));
+  return NextResponse.json({ data: jsonSafe, error: null }, { status });
 }
 export function apiError(code: string, message: string, status: number, details?: unknown) {
   return NextResponse.json({ data: null, error: { code, message, ...(details ? { details } : {}) } }, { status });

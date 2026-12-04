@@ -4,15 +4,19 @@ export type OrganizationPermission =
   | "organization:read" | "organization:manage"
   | "members:read" | "members:manage"
   | "employees:read" | "employees:manage"
-  | "structure:read" | "structure:manage";
+  | "structure:read" | "structure:manage"
+  | "payroll:read" | "payroll:settings:manage" | "payroll:components:manage"
+  | "payroll:compensation:read" | "payroll:compensation:manage" | "payroll:periods:manage"
+  | "payroll:runs:prepare" | "payroll:runs:review" | "payroll:runs:approve" | "payroll:audit:read";
+const allPayroll: readonly OrganizationPermission[] = ["payroll:read", "payroll:settings:manage", "payroll:components:manage", "payroll:compensation:read", "payroll:compensation:manage", "payroll:periods:manage", "payroll:runs:prepare", "payroll:runs:review", "payroll:runs:approve", "payroll:audit:read"];
 const grants: Record<OrgRole, readonly OrganizationPermission[]> = {
-  OWNER: ["organization:read", "organization:manage", "members:read", "members:manage", "employees:read", "employees:manage", "structure:read", "structure:manage"],
-  ADMIN: ["organization:read", "organization:manage", "members:read", "members:manage", "employees:read", "employees:manage", "structure:read", "structure:manage"],
-  HR_MANAGER: ["organization:read", "members:read", "members:manage", "employees:read", "employees:manage", "structure:read", "structure:manage"],
-  PAYROLL_OFFICER: ["organization:read", "members:read", "employees:read", "structure:read"],
-  FINANCE_OFFICER: ["organization:read", "members:read", "employees:read"],
-  APPROVER: ["organization:read"],
-  AUDITOR: ["organization:read", "members:read", "employees:read", "structure:read"],
+  OWNER: ["organization:read", "organization:manage", "members:read", "members:manage", "employees:read", "employees:manage", "structure:read", "structure:manage", ...allPayroll],
+  ADMIN: ["organization:read", "organization:manage", "members:read", "members:manage", "employees:read", "employees:manage", "structure:read", "structure:manage", ...allPayroll],
+  HR_MANAGER: ["organization:read", "members:read", "members:manage", "employees:read", "employees:manage", "structure:read", "structure:manage", "payroll:compensation:read", "payroll:compensation:manage"],
+  PAYROLL_OFFICER: ["organization:read", "members:read", "employees:read", "structure:read", "payroll:read", "payroll:settings:manage", "payroll:components:manage", "payroll:compensation:read", "payroll:compensation:manage", "payroll:periods:manage", "payroll:runs:prepare", "payroll:runs:review", "payroll:audit:read"],
+  FINANCE_OFFICER: ["organization:read", "members:read", "employees:read", "payroll:read", "payroll:audit:read"],
+  APPROVER: ["organization:read", "payroll:read", "payroll:runs:review", "payroll:runs:approve", "payroll:audit:read"],
+  AUDITOR: ["organization:read", "members:read", "employees:read", "structure:read", "payroll:read", "payroll:audit:read"],
   EMPLOYEE: ["organization:read"],
 };
 

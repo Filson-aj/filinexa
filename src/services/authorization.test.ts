@@ -29,6 +29,16 @@ describe("tenant authorization", () => {
   it("rejects memberships in suspended organizations", () => {
     expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: { ...activeAdmin, organizationStatus: "SUSPENDED" }, permission: "organization:read" })).toBe(false);
   });
+  it("keeps payroll preparation, approval, and employee access scoped by role", () => {
+    const member = (role: typeof activeAdmin.role | "PAYROLL_OFFICER" | "APPROVER" | "AUDITOR" | "HR_MANAGER" | "EMPLOYEE") => ({ organizationId: "org-a", role, status: "ACTIVE" });
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: member("PAYROLL_OFFICER"), permission: "payroll:runs:prepare" })).toBe(true);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: member("PAYROLL_OFFICER"), permission: "payroll:runs:approve" })).toBe(false);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: member("APPROVER"), permission: "payroll:runs:approve" })).toBe(true);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: member("HR_MANAGER"), permission: "payroll:compensation:manage" })).toBe(true);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: member("HR_MANAGER"), permission: "payroll:read" })).toBe(false);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-a", membership: member("EMPLOYEE"), permission: "payroll:read" })).toBe(false);
+    expect(canAccessOrganization({ requestedOrganizationId: "org-b", membership: member("APPROVER"), permission: "payroll:runs:approve" })).toBe(false);
+  });
 });
 
 describe("organization input validation", () => {

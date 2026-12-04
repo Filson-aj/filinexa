@@ -27,6 +27,31 @@ Organization roles apply only to a membership in that organization. Platform sup
 
 Invitation emails are normalized to lowercase. Tokens contain 256 bits of randomness; only a SHA-256 digest is stored, invitations expire after seven days, and acceptance atomically consumes the pending token while creating/reactivating a membership. Acceptance uses the authenticated account email, so a different account cannot accept the invitation. Tokens are passed in a URL fragment and removed from browser history after the client captures them. A development API response exposes a link once to an authorized manager; production invitation creation is blocked because email delivery is not configured. No token is written to application logs. Reissuing an expired/revoked invite reuses its row, so this is not a full audit trail. Membership removal marks status `LEFT`; records are not physically deleted.
 
+## Payroll permission matrix
+
+All permissions below require an active membership in the exact active organization. Platform roles do not grant payroll access.
+
+| Organization role | Configure payroll | Read compensation | Manage compensation | Read payroll results | Create/calculate runs | Review/submit | Approve/reject | Finalize | Read audit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Owner | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| Administrator | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| HR manager | No | Yes | Yes | No | No | No | No | No | No |
+| Payroll officer | Yes | Yes | Yes | Yes | Yes | Yes | No | No | Yes |
+| Finance officer | No | No | No | Yes | No | No | No | No | Yes |
+| Approver | No | No | No | Yes | No | Yes | Yes | Yes | Yes |
+| Auditor | No | No | No | Yes | No | No | No | No | Yes |
+| Employee | No | No | No | No | No | No | No | No | No |
+
+Payroll result read access is separately granted by the implementation to owner, administrator, payroll officer, finance officer, approver, and auditor because review and financial oversight require payroll visibility. HR managers can maintain compensation without reading payroll results. Employees cannot read any payroll records through Phase 3. Every payroll service checks an organization-specific permission before making tenant-scoped queries.
+
+The preparer/creator and calculator cannot review their run. The assigned reviewer submits it for approval. An approver/rejector must differ from the creator, calculator, and reviewer. Finalization must also be performed by a different actor from the creator, calculator, reviewer, and approver. Reasons are required for rejection and cancellation. Lifecycle transitions use conditional updates in serializable transactions; finalized records cannot be recalculated through the API.
+
+Compensation, payroll result, manual-input, snapshot, and audit reads are restricted to the roles above. No API edits or deletes audit events. Application code writes payroll audit events in the same transaction as the relevant change. The database still permits a sufficiently privileged database owner to alter JSON/audit rows; use restricted database credentials, backups, and an external tamper-evident audit strategy before production.
+
+## Payroll rule and privacy limitations
+
+No statutory tax, pension, or other legally mandated calculation is present. Fixed and percentage deductions are organization-defined inputs; manual deductions require a note. Do not label results compliant or production-ready Nigerian payroll without reviewed legal/accounting rules, effective dates, eligibility requirements, required employee data, and test vectors. The engine does not store bank details or initiate payment. It requires active employee status and a start date; employee status history and mid-period proration are not implemented, so retroactive runs for employees later marked inactive need future workforce-history support. Audit retention/export controls and database-level immutable-event enforcement are also incomplete.
+
 ## Secrets management
 
 Only placeholders belong in `.env.example`; real environment files are ignored by Git. Use different secrets and data environments for development, preview, and production. Restrict access, rotate leaked credentials, and never place credentials in source, logs, screenshots, or client bundles.

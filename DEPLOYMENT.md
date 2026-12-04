@@ -31,6 +31,10 @@ The worker currently listens on a placeholder queue; no payroll work runs. The A
 
 Local PostgreSQL and Redis run via Compose. For schema changes, update `prisma/schema.prisma`, generate and review a migration using `npm run db:migrate`, and commit both schema and migration. Apply committed migrations with `npm run db:deploy` in deployed environments. Do not use schema push as a production migration strategy. Backups, restore procedures, connection pooling, and direct migration connections must be selected for the chosen hosted PostgreSQL provider.
 
+Phase 3 migration `20261204233000_phase3_payroll_engine` applied successfully to the confirmed Filinexa development database on 2026-12-04 using `npm run db:deploy`. Preview and production must use their own isolated databases and credentials; apply the committed migration there only through the approved release workflow. Do not apply development credentials or data to preview or production.
+
+No new environment variables or payroll/email/provider service setup is introduced in Phase 3. Payroll remains an application/database feature only; the BullMQ worker does not execute payroll and no external payment or statutory-rule provider is configured.
+
 ## Vercel web deployment
 
 Import the GitHub repository into Vercel and configure the project root as this repository root. Vercel builds the Next.js application with `npm run build`; configure `DATABASE_URL`, `DIRECT_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in each environment. Add a deployment migration step using a protected release workflow or controlled deployment command. Confirm that the selected Vercel plan supports required build/deployment features and that the database provider supports the expected connection pattern; no plan or integration is assumed here.
