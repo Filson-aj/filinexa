@@ -14,7 +14,11 @@ export async function requireOrganizationPermission(input: {
     where: { userId_organizationId: { userId: input.userId, organizationId: input.organizationId } },
     select: { organizationId: true, role: true, status: true },
   });
-  if (!canAccessOrganization({ ...input, membership })) throw new ServiceError("FORBIDDEN", "You do not have access to this organization.");
+  if (!canAccessOrganization({
+    requestedOrganizationId: input.organizationId,
+    membership,
+    permission: input.permission,
+  })) throw new ServiceError("FORBIDDEN", "You do not have access to this organization.");
   return membership;
 }
 
